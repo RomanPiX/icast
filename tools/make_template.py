@@ -10,7 +10,7 @@ import math
 import sys
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 SCALE = 2      # output is 920x920
 SS = 4         # supersampling for smooth edges
@@ -174,4 +174,10 @@ pixels = np.asarray(out, float)
 blue = (pixels @ np.linalg.inv(np.array([CREAM, SKY, normal], float)))[..., 1:2].clip(0)
 red = pixels + blue * (np.array(RED_SKY, float) - SKY)
 red = red.clip(0, 255).round().astype("uint8")
-Image.fromarray(red).save(sys.argv[3], quality=90, optimize=True, progressive=True)
+red = Image.fromarray(red)
+
+# Mirror it so the two wizards face each other. The corner mark is flipped on its
+# own first, so it still reads the right way round afterwards.
+corner = (0, 888, 114, 920)
+red.paste(ImageOps.mirror(red.crop(corner)), corner)
+ImageOps.mirror(red).save(sys.argv[3], quality=90, optimize=True, progressive=True)
