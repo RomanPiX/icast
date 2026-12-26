@@ -1,6 +1,6 @@
-"""Rebuild template.jpg (the blank wizard) from a captioned "I CAST" meme.
+"""Rebuild the blank blue and red wizards from a captioned "I CAST" meme.
 
-Usage: python make_template.py captioned.png out.jpg
+Usage: python make_template.py captioned.png template.jpg template-red.jpg
 
 The old captions hide parts of the drawing, so those areas are redrawn by hand:
 every shape below continues a line that is visible just above or below the text.
@@ -8,6 +8,8 @@ Coordinates are in the 460x460 source image.
 """
 import math
 import sys
+
+import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 SCALE = 2      # output is 920x920
@@ -21,6 +23,7 @@ LINE = (8, 32, 66)
 CREAM = (233, 217, 148)
 BEARD_LINE = (74, 62, 40)
 RAY = (214, 224, 170)
+RED_SKY = (218, 58, 46)
 
 
 def curve(points, steps=16):
@@ -163,3 +166,12 @@ mask = mask.filter(ImageFilter.GaussianBlur(1.6))
 
 out = Image.composite(paint, big, mask)
 out.save(sys.argv[2], quality=90, optimize=True, progressive=True)
+
+# Red wizard: work out how much sky blue each pixel contains and swap that share
+# for red. Soft edges come out right, and cream and black have no blue to swap.
+normal = np.cross(CREAM, SKY) / np.linalg.norm(np.cross(CREAM, SKY)) * 255
+pixels = np.asarray(out, float)
+blue = (pixels @ np.linalg.inv(np.array([CREAM, SKY, normal], float)))[..., 1:2].clip(0)
+red = pixels + blue * (np.array(RED_SKY, float) - SKY)
+red = red.clip(0, 255).round().astype("uint8")
+Image.fromarray(red).save(sys.argv[3], quality=90, optimize=True, progressive=True)

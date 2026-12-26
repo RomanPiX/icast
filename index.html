@@ -21,6 +21,11 @@
   --spark: #f0df9a;
   color-scheme: dark;
 }
+:root[data-wizard="red"] {
+  --sky: #da3a2e;
+  --night: #1a0504;
+  --robe: #561a15;
+}
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
 html { height: 100%; overflow: hidden; background: var(--night); }
@@ -33,7 +38,7 @@ body {
   color: #fff;
   font: 16px/1.4 system-ui, sans-serif;
 }
-h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+h1, .hidden-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .stage {
   flex: 1;
@@ -55,12 +60,20 @@ h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: i
 }
 .panel > * { max-width: 560px; margin-inline: auto; }
 
+.top { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.wizards { flex: none; display: flex; gap: 4px; margin: 0; padding: 0; border: 0; }
+.wizards label { position: relative; display: block; cursor: pointer; touch-action: manipulation; }
+.wizards input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.wizards svg { padding: 6px; width: 44px; height: 44px; border: 2px solid transparent; border-radius: 12px; opacity: .6; }
+.wizards input:checked + svg { border-color: var(--spark); background: var(--robe); opacity: 1; }
+.wizards input:focus-visible + svg { outline: 3px solid var(--sky); outline-offset: 2px; }
+
 .recent {
+  flex: 1;
   display: flex;
   gap: 8px;
   overflow-x: auto;
   scrollbar-width: none;
-  margin-bottom: 10px;
 }
 .recent::-webkit-scrollbar { display: none; }
 .recent button {
@@ -116,23 +129,36 @@ button:active { filter: brightness(.88); }
 button:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; }
 svg { display: block; margin: auto; }
 
-.status { margin: 8px auto 0; min-height: 20px; font-size: 14px; line-height: 20px; text-align: center; color: #c3d6e6; }
+.status { margin: 8px auto 0; min-height: 20px; font-size: 14px; line-height: 20px; text-align: center; color: #dcdcdc; }
 
 /* Keyboard open: give the picture the room */
 @media (max-height: 520px) {
   .panel { padding-top: 8px; padding-bottom: 8px; }
-  .recent, .status:empty { display: none; }
+  .top, .status:empty { display: none; }
 }
 </style>
 </head>
 <body>
 <h1>I Cast meme generator</h1>
 
-<main class="stage"><img id="meme" src="template.jpg" alt="Wizard casting a spell"></main>
+<main class="stage"><img id="meme" alt=""></main>
 
 <div class="panel">
-  <div class="recent" id="recent" role="group" aria-label="Recent spells"></div>
   <form id="form">
+    <div class="top">
+      <fieldset class="wizards">
+        <legend class="hidden-text">Your wizard</legend>
+        <label title="Blue wizard">
+          <input type="radio" name="wizard" value="blue" aria-label="Blue wizard" checked>
+          <svg viewBox="0 0 32 32" fill="#43a5d6" aria-hidden="true"><path d="M17 2c1 6 4 13 6 19 3.5.6 6 1.7 6 3 0 2.2-6 4-13 4S3 26.2 3 24c0-1.3 2.5-2.4 6-3 2-7 5-13 8-19z"/></svg>
+        </label>
+        <label title="Red wizard">
+          <input type="radio" name="wizard" value="red" aria-label="Red wizard">
+          <svg viewBox="0 0 32 32" fill="#ee4a3c" aria-hidden="true"><path d="M17 2c1 6 4 13 6 19 3.5.6 6 1.7 6 3 0 2.2-6 4-13 4S3 26.2 3 24c0-1.3 2.5-2.4 6-3 2-7 5-13 8-19z"/></svg>
+        </label>
+      </fieldset>
+      <div class="recent" id="recent" role="group" aria-label="Recent spells"></div>
+    </div>
     <div class="spell">
       <label for="spell">I CAST</label>
       <input id="spell" type="text" placeholder="type your spell" maxlength="160" autocomplete="off" autocapitalize="none" enterkeyhint="send">
@@ -166,7 +192,24 @@ svg { display: block; margin: auto; }
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SIZE;
   const ctx = canvas.getContext('2d');
-  const template = new Image();
+
+  // ---------- blue or red ----------
+  const templates = { blue: new Image(), red: new Image() };
+  const files = { blue: 'template.jpg', red: 'template-red.jpg' };
+  let wizard = 'blue';
+  try { if (localStorage.getItem('icast.wizard') === 'red') wizard = 'red'; } catch {}
+
+  function setWizard(name) {
+    wizard = name;
+    document.documentElement.dataset.wizard = name;
+    document.querySelector(`[name=wizard][value=${name}]`).checked = true;
+    document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--sky').trim();
+    try { localStorage.setItem('icast.wizard', name); } catch {}
+    status.textContent = '';
+    draw();
+  }
+
+  // ---------- caption ----------
 
   // People may type the whole phrase, so "I cast knee pain" works too.
   const spell = () => input.value.replace(/^\s*i\s+cast(\s+|$)/i, '').trim().replace(/\s+/g, ' ');
@@ -223,8 +266,8 @@ svg { display: block; margin: auto; }
   }
 
   function draw() {
-    if (!template.naturalWidth) return;
-    ctx.drawImage(template, 0, 0, SIZE, SIZE);
+    if (!templates[wizard].naturalWidth) return;   // draws once it has loaded
+    ctx.drawImage(templates[wizard], 0, 0, SIZE, SIZE);
     caption('I CAST', layout('I CAST').px, 94);
     const text = spell();
     if (text) {
@@ -233,7 +276,7 @@ svg { display: block; margin: auto; }
     }
     // The preview is the finished file, so press-and-hold on it works as well.
     meme.src = canvas.toDataURL('image/jpeg', 0.92);
-    meme.alt = `Wizard meme: I cast ${text}`;
+    meme.alt = `${wizard === 'red' ? 'Red' : 'Blue'} wizard meme: I cast ${text}`;
   }
 
   function update() {
@@ -301,6 +344,10 @@ svg { display: block; margin: auto; }
       input.focus();
       return;
     }
+    if (!templates[wizard].naturalWidth) {
+      status.textContent = 'The wizard is still loading. Try again in a moment.';
+      return;
+    }
     try {
       status.textContent = await actions[name]();
       remember(text);
@@ -335,8 +382,12 @@ svg { display: block; margin: auto; }
   if (vv) { vv.addEventListener('resize', fit); fit(); }
 
   showRecent();
-  template.onload = update;
-  template.src = 'template.jpg';
+  for (const radio of document.querySelectorAll('[name=wizard]')) radio.onchange = () => setWizard(radio.value);
+  setWizard(wizard);
+  for (const name of [wizard, wizard === 'red' ? 'blue' : 'red']) {
+    templates[name].onload = () => { if (name === wizard) update(); };
+    templates[name].src = files[name];
+  }
   if (!touch) input.focus();
 }
 </script>
